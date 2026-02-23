@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>epic rng game!!!</title>
+    <style>
+        body {
+            font-family: arial;
+            text-align: center;
+            margin-top: 40px;
+        }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            margin-top: 20px;
+            text-transform: lowercase;
+        }
+
+        #result {
+            margin-top: 20px;
+            font-size: 18px;
+            font-weight: bold;
+            text-transform: lowercase;
+        }
+
+        .switch-container {
+            margin-top: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            font-size: 16px;
+            text-transform: lowercase;
+        }
+
+        input[type="checkbox"] {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        #tracker {
+            margin-top: 30px;
+            text-align: left;
+            display: inline-block;
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-transform: lowercase;
+        }
+
+        #tracker div {
+            margin: 2px 0;
+            padding: 2px 5px;
+            border-radius: 3px;
+            text-transform: lowercase;
+        }
+
+        .highlight {
+            border: 2px solid gold;
+            font-weight: bold;
+            background-color: rgba(255, 215, 0, 0.3);
+        }
+
+        #adminbtn {
+            position: fixed;
+            top: 10px;
+            right: 10px;
+            background-color: #444;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 1000;
+            text-transform: lowercase;
+        }
+
+        #nextrollbtn {
+            background-color: gold;
+            color: black;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 10px;
+            display: none;
+            text-transform: lowercase;
+        }
+
+        #bgcolorbtn {
+            position: fixed;
+            top: 10px;
+            left: 10px;
+            background-color: #444;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            z-index: 1000;
+            text-transform: lowercase;
+        }
+    </style>
+</head>
+<body>
+
+<button id="bgcolorbtn" onclick="changeBackground()">background color</button>
+<button id="adminbtn" onclick="activateAdmin()">admin mode</button>
+
+<h1>epic rng game!!!</h1>
+
+<div class="switch-container">
+    <label for="notationswitch">scientific notation</label>
+    <input type="checkbox" id="notationswitch" onchange="updateTracker()">
+</div>
+
+<button onclick="rollRNG()">roll</button>
+<button id="nextrollbtn" onclick="manualRoll()">next roll</button>
+
+<div id="result"></div>
+
+<h3>roll tracker:</h3>
+<div id="tracker"></div>
+
+<script>
+const rollCounts = {};
+let latestRollKey = null;
+let adminUnlocked = false;
+const ADMIN_PASSWORD = "G7mK2bQw8LzXpT4Y";
+
+function rollRNG() {
+    let rarity = 2;
+    const maxRarity = Math.pow(2, 1000);
+
+    while(Math.random() < 1 / rarity && rarity < maxRarity){
+        rarity *= 2;
+    }
+
+    addRoll(rarity);
+}
+
+function addRoll(rarity) {
+    const key = rarity.toString();
+    latestRollKey = key;
+    if(rollCounts[key]) rollCounts[key]++;
+    else rollCounts[key] = 1;
+
+    const scientific = document.getElementById("notationswitch").checked;
+    const display = scientific ? rarity.toExponential(8).toLowerCase() : key;
+    document.getElementById("result").innerHTML = "you rolled rarity: " + display;
+
+    updateTracker();
+}
+
+// color gradient based on exponent of 2
+function getColor(value){
+    let exponent;
+    try{
+        exponent = Math.log2(Number(value));
+    }catch(e){
+        exponent = 1;
+    }
+    if(isNaN(exponent)) exponent = 1;
+
+    if(exponent < 4) return "#aaaaaa"; // gray
+    if(exponent < 8) return "#00bfff"; // blue
+    if(exponent < 12) return "#8a2be2"; // purple
+    if(exponent < 16) return "#ff69b4"; // pink
+    if(exponent < 20) return "#ffd700"; // gold
+    if(exponent < 24) return "#ff4500"; // orange-red
+    return "#ff0000"; // deep red
+}
+
+function updateTracker() {
+    const trackerDiv = document.getElementById("tracker");
+    trackerDiv.innerHTML = "";
+    const scientific = document.getElementById("notationswitch").checked;
+
+    const sortedKeys = Object.keys(rollCounts).sort((a,b)=>{
+        if(a.length !== b.length) return a.length - b.length;
+        return a < b ? -1 : 1;
+    });
+
+    for(const k of sortedKeys){
+        const display = scientific ? Number(k).toExponential(8).toLowerCase() : k;
+        const highlightClass = k === latestRollKey ? 'highlight' : '';
+        const color = getColor(k);
+        trackerDiv.innerHTML += `<div class="${highlightClass}" style="color:${color}">${display} : ${rollCounts[k]}</div>`;
+    }
+}
+
+function activateAdmin() {
+    if(adminUnlocked) return alert("admin mode already unlocked!");
+    const input = prompt("enter 16-character admin password (case-sensitive):");
+    if(input === ADMIN_PASSWORD){
+        adminUnlocked = true;
+        alert("admin mode unlocked! golden 'next roll' button is now available.");
+        document.getElementById("nextrollbtn").style.display = "inline-block";
+    }else{
+        alert("incorrect password!");
+    }
+}
+
+function manualRoll() {
+    if(!adminUnlocked) return;
+    let input = prompt("enter the rarity you want for this roll:");
+    if(!input) return;
+    let rarity = parseFloat(input);
+    if(isNaN(rarity) || rarity <= 0){
+        alert("invalid number. please enter a positive number.");
+        return;
+    }
+    addRoll(rarity);
+}
+
+function changeBackground() {
+    let input = prompt("enter color hex here:");
+    if(!input) return;
+
+    input = input.toLowerCase();
+
+    const hexRegex = /^#[0-9a-f]{6}$/;
+    if(!hexRegex.test(input)){
+        alert("that is not a valid hex code! (use # at the start of it, or check if you added any invalid characters)");
+        return;
+    }
+
+    document.body.style.backgroundColor = input;
+}
+</script>
+
+</body>
+</html>
