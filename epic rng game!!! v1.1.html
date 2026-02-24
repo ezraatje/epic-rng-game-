@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>epic rng game!!!</title>
+
+<style>
+body {
+    font-family: arial;
+    text-align: center;
+    margin-top: 40px;
+}
+
+button {
+    padding: 10px 20px;
+    font-size: 16px;
+    cursor: pointer;
+    margin-top: 10px;
+    text-transform: lowercase;
+}
+
+#result {
+    margin-top: 20px;
+    font-size: 18px;
+    font-weight: bold;
+    text-transform: lowercase;
+}
+
+#tracker {
+    margin-top: 30px;
+    text-align: left;
+    display: inline-block;
+    max-height: 300px;
+    overflow-y: auto;
+    background: black;
+    color: white;
+    padding: 10px;
+    border-radius: 10px;
+}
+
+#tracker div {
+    margin: 2px 0;
+    padding: 2px 5px;
+    border-radius: 3px;
+}
+
+.highlight {
+    border: 2px solid gold;
+    font-weight: bold;
+    background-color: rgba(255,215,0,0.3);
+}
+
+#shop {
+    margin-top: 30px;
+    padding: 10px;
+    border: 2px solid black;
+    display: inline-block;
+}
+
+.upgrade {
+    margin: 5px;
+    padding: 5px;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+#leaderboard {
+    margin-top: 20px;
+    background: black;
+    color: white;
+    padding: 10px;
+    border-radius: 10px;
+}
+
+#deletebtn {
+    background: red;
+    color: white;
+    margin-top: 20px;
+}
+
+.flash {
+    position: fixed;
+    top:0;
+    left:0;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+    background: radial-gradient(circle, gold, transparent 70%);
+    animation: fadeout 1s forwards;
+}
+
+@keyframes fadeout {
+    from {opacity:1;}
+    to {opacity:0;}
+}
+
+.golden-effect {
+    color: gold !important;
+    font-size: 22px;
+    text-shadow: 0 0 20px gold, 0 0 40px yellow;
+}
+</style>
+</head>
+<body>
+
+<h1>epic rng game!!!</h1>
+
+<button onclick="rollrng()">roll</button>
+<div id="result"></div>
+
+<h3>score: <span id="score">0</span></h3>
+
+<h3>roll tracker</h3>
+<div id="tracker"></div>
+
+<h3>leaderboard</h3>
+<div id="leaderboard"></div>
+
+<h3>shop</h3>
+<div id="shop"></div>
+
+<button id="deletebtn" onclick="deletealldata()">delete all save</button>
+
+<script>
+
+let rollcounts = JSON.parse(localStorage.getItem("rollcounts")) || {};
+let score = parseFloat(localStorage.getItem("score")) || 0;
+let upgrades = JSON.parse(localStorage.getItem("upgrades")) || {};
+let latestroll = null;
+
+const upgradebase = [];
+let baseprice = 10;
+
+for(let i=0;i<15;i++){
+    upgradebase.push(baseprice);
+    baseprice *= 1000;
+}
+
+function saver(){
+    localStorage.setItem("rollcounts", JSON.stringify(rollcounts));
+    localStorage.setItem("score", score);
+    localStorage.setItem("upgrades", JSON.stringify(upgrades));
+}
+
+function rollrng(){
+    let rarity = 2;
+    const max = Math.pow(2,1000);
+
+    while(Math.random() < 1/rarity && rarity < max){
+        rarity *= 2;
+    }
+
+    addroll(rarity);
+}
+
+function addroll(rarity){
+    const key = rarity.toString();
+    latestroll = key;
+
+    if(rollcounts[key]) rollcounts[key]++;
+    else rollcounts[key] = 1;
+
+    let gained = rarity;
+
+    for(let i=0;i<15;i++){
+        const count = upgrades[i] || 0;
+        if(count > 0){
+            let mult = 1;
+            for(let j=0;j<count;j++){
+                mult *= (i===0?2:10);
+            }
+            gained *= mult;
+        }
+    }
+
+    score += gained;
+
+    document.getElementById("result").innerHTML = "you rolled: "+key+" | gained "+gained+" points";
+
+    if(rarity >= Math.pow(2,20)){
+        document.getElementById("result").classList.add("golden-effect");
+        goldenflash();
+        setTimeout(()=>document.getElementById("result").classList.remove("golden-effect"),1000);
+    }
+
+    updatescore();
+    updatetracker();
+    updateleaderboard();
+    updateshop();
+    saver();
+}
+
+function updatescore(){
+    document.getElementById("score").innerText = Math.floor(score);
+}
+
+function updatetracker(){
+    const t = document.getElementById("tracker");
+    t.innerHTML = "";
+
+    const keys = Object.keys(rollcounts).sort((a,b)=>a-b);
+
+    for(const k of keys){
+        const div = document.createElement("div");
+        div.innerText = k+" : "+rollcounts[k];
+        if(k===latestroll) div.className="highlight";
+        t.appendChild(div);
+    }
+}
+
+function updateleaderboard(){
+    const lb = document.getElementById("leaderboard");
+    lb.innerHTML="";
+
+    const sorted = Object.entries(rollcounts).sort((a,b)=>b[1]-a[1]).slice(0,10);
+
+    sorted.forEach((e,i)=>{
+        const div=document.createElement("div");
+        div.innerText="#"+(i+1)+" "+e[0]+" ("+e[1]+")";
+        lb.appendChild(div);
+    });
+}
+
+function updateshop(){
+    const shop=document.getElementById("shop");
+    shop.innerHTML="";
+
+    for(let i=0;i<15;i++){
+        const count=upgrades[i]||0;
+        const price=upgradebase[i]*Math.pow(100,count);
+
+        const div=document.createElement("div");
+        div.className="upgrade";
+        div.innerText="upgrade "+(i+1)+" | owned: "+count+" | price: "+price;
+
+        if(score>=price){
+            div.style.background="white";
+            div.onclick=()=>buyupgrade(i);
+        }else{
+            div.style.background="gray";
+        }
+
+        shop.appendChild(div);
+    }
+}
+
+function buyupgrade(i){
+    const count=upgrades[i]||0;
+    const price=upgradebase[i]*Math.pow(100,count);
+
+    if(score<price) return;
+
+    score-=price;
+    upgrades[i]=count+1;
+
+    updatescore();
+    updateshop();
+    saver();
+}
+
+function goldenflash(){
+    const flash=document.createElement("div");
+    flash.className="flash";
+    document.body.appendChild(flash);
+    setTimeout(()=>document.body.removeChild(flash),1000);
+}
+
+function deletealldata(){
+    let warnings=[
+        "are you sure?",
+        "this will delete everything.",
+        "there is no going back.",
+        "this is your final warning.",
+        "type yes, i want to delete my data"
+    ];
+
+    for(let i=0;i<warnings.length;i++){
+        let input=prompt(warnings[i]);
+        if(i===warnings.length-1){
+            if(input==="yes, i want to delete my data"){
+                localStorage.clear();
+                location.reload();
+            }
+        }else{
+            if(input===null) return;
+        }
+    }
+}
+
+updatescore();
+updatetracker();
+updateleaderboard();
+updateshop();
+
+</script>
+</body>
+</html>
